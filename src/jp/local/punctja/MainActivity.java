@@ -57,7 +57,8 @@ public class MainActivity extends Activity {
                     long t0 = SystemClock.elapsedRealtime();
                     Punctuator p = Engine.get(getApplicationContext());
                     long t1 = SystemClock.elapsedRealtime();
-                    String out = p.restore(in);
+                    String out = Punctuator.alone(in);
+                    if (out == null) out = p.restore(in);
                     long t2 = SystemClock.elapsedRealtime();
                     Log.i("PunctJa", "test load=" + (t1 - t0) + "ms infer=" + (t2 - t1) + "ms");
                     msg = out + "\n\n読み込み " + (t1 - t0) + " ms・推論 " + (t2 - t1) + " ms";

@@ -83,7 +83,7 @@ public class PunctService extends AccessibilityService {
         // 音声入力は一度にまとまって増える。打鍵や変換の確定では始めない
         int grown = cur.length() - prev.length();
         // 録音していない時は、カーソルのある欄にまとまって入った時だけ
-        boolean bulk = voice ? grown >= 4 : grown >= PASTE_MIN && source.isFocused();
+        boolean bulk = voice ? grown >= 3 : grown >= PASTE_MIN && source.isFocused();
         Log.i(TAG, "event len=" + cur.length() + " grown=" + (cur.length() - prev.length()));
         String base = prev;
         Engine.HANDLER.post(() -> {
@@ -101,7 +101,7 @@ public class PunctService extends AccessibilityService {
         if (recording || Engine.mode(this) == Engine.OFF || focus == null || !focus.isEditable() || focus.isPassword() || !focus.equals(seenNode)) return;
         focus.refresh();
         String cur = textOf(focus), prev = seen;
-        if (cur.length() - prev.length() < 4) return;
+        if (cur.length() - prev.length() < 3) return;
         seen = cur;
         Log.i(TAG, "no event, found by polling grown=" + (cur.length() - prev.length()));
         Engine.HANDLER.post(() -> {
@@ -138,12 +138,17 @@ public class PunctService extends AccessibilityService {
         while (tail < max - head && old.charAt(old.length() - 1 - tail) == now.charAt(now.length() - 1 - tail)) tail++;
         String added = now.substring(head, now.length() - tail);
         Log.i(TAG, "changed added=" + added.length() + " ja=" + japanese(added));
-        if (japanese(added) < MIN_JA && Punctuator.fullWidthQuestion(added).equals(added)) return;
+        // 欄の中身がそれだけの時（あいさつ・単語）は、モデルを使わず「。」も付けない
+        String bare = (now.substring(0, head) + now.substring(now.length() - tail)).trim().isEmpty() ? Punctuator.alone(added) : null;
+        if (bare != null ? bare.equals(added) : japanese(added) < MIN_JA && Punctuator.fullWidthQuestion(added).equals(added)) return;
         try {
             long start = SystemClock.elapsedRealtime();
             boolean lines = Engine.mode(this) == Engine.LINES; // 多くのアプリは複数行でも単一行と申告する
-            String done = Engine.get(this).restore(lines ? Punctuator.joinLines(added) : added);
-            if (lines) done = Punctuator.addBlanks((done));
+            String done = bare;
+            if (done == null) {
+                done = Engine.get(this).restore(lines ? Punctuator.joinLines(added) : added);
+                if (lines) done = Punctuator.addBlanks(done);
+            }
             Log.i(TAG, "multiline=" + target.isMultiLine() + " newlines=" + (done.length() - done.replace("\n", "").length()));
             if (done.equals(added)) { Log.i(TAG, "nothing to add"); return; }
             // 推論中に内容が変わっていたら何もしない

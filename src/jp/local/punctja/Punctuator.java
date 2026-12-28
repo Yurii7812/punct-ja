@@ -229,6 +229,16 @@ public final class Punctuator implements AutoCloseable {
 
     public static String breakLines(String s) { return addBlanks(joinLines(s)); }
 
+    // あいさつや単語だけの文。「。」は付けず、付いていたら取る（漢字・カタカナ・英数だけは10字まで、ひらがなだけは6字まで、ほかは下の一覧）
+    private static final List<String> GREETINGS = java.util.Arrays.asList("おはようございます", "ありがとうございます", "ありがとうございました", "おやすみなさい", "お疲れ様でした", "お疲れさまでした", "よろしくお願いします", "よろしくお願いいたします", "お疲れ様", "お疲れさま", "お疲れ様です", "お疲れさまです", "お願いします", "よろしくです", "了解です", "了解しました");
+
+    /** それだけの文なら、文末の「。」を取った文。そうでなければ null */
+    public static String alone(String text) {
+        String t = text.trim(), body = t.replaceAll("[。．]+$", "");
+        if (body.indexOf('\n') >= 0 || !prose(body) || body.matches(".*[。、！？!?].*")) return null;
+        return body.matches("[ァ-ヶー一-龠々A-Za-z0-9Ａ-Ｚａ-ｚ０-９]{1,10}|[ぁ-んー〜～]{1,6}") || GREETINGS.contains(body) ? text.replace(t, body) : null;
+    }
+
     private String line(String text) throws OrtException {
         // モデル入力は NFKC + 空白を ▁ に。位置は元の文字列へ対応づける。
         StringBuilder in = new StringBuilder();

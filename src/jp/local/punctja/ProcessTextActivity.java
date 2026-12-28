@@ -19,8 +19,11 @@ public class ProcessTextActivity extends Activity {
             String out = null;
             try {
                 boolean lines = Engine.mode(this) != Engine.MARKS; // 手で呼んだ時は、オフでも句読点と改行
-                out = Engine.get(getApplicationContext()).restore(lines ? Punctuator.joinLines(in.toString()) : in.toString());
-                if (lines) out = Punctuator.addBlanks((out)); }
+                out = Punctuator.alone(in.toString());
+                if (out == null) {
+                    out = Engine.get(getApplicationContext()).restore(lines ? Punctuator.joinLines(in.toString()) : in.toString());
+                    if (lines) out = Punctuator.addBlanks(out);
+                } }
             catch (Exception e) { Log.e("PunctJa", "process", e); }
             final String result = out;
             runOnUiThread(() -> {
