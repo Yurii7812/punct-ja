@@ -1,0 +1,7 @@
+/assets/
+/lib/
+/dl/
+/out/
+/ref/
+*.keystore
+__pycache__/
