@@ -75,12 +75,21 @@ public final class Words {
         return 0;
     }
 
+    /** 空白を詰める。英数字の間の空白は、単語の区切りなので1つ残す */
     private static String squeeze(String s, int max) {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < s.length() && b.length() < max; i++)
-            if (!Character.isWhitespace(s.charAt(i))) b.append(s.charAt(i));
+        boolean space = false;
+        for (int i = 0; i < s.length() && b.length() < max; i++) {
+            char c = s.charAt(i);
+            if (Character.isWhitespace(c)) { space = true; continue; }
+            if (space && b.length() > 0 && word(b.charAt(b.length() - 1)) && word(c)) b.append(' ');
+            b.append(c);
+            space = false;
+        }
         return b.toString();
     }
+
+    private static boolean word(char c) { return c < 128 && Character.isLetterOrDigit(c); }
 
     /** s を o のどこかに当てる。違いの所 {o の始め, 終わり, s の始め, 終わり} を hunks に入れて、違いの数を返す */
     private static int align(String s, String o, List<int[]> hunks) {
@@ -130,6 +139,13 @@ public final class Words {
             if (best == 0) break;
         }
         if (o == null) return pairs;
+        // 英単語の中の違いは、分けずに1つにまとめる
+        for (int i = hunks.size() - 1; i > 0; i--) {
+            int[] a = hunks.get(i - 1), b = hunks.get(i);
+            int k = a[1];
+            while (k < b[0] && kind(o.charAt(k)) == 'l') k++;
+            if (k == b[0]) { a[1] = b[1]; a[3] = b[3]; hunks.remove(i); }
+        }
         for (int[] h : hunks) {
             int a0 = h[0], a1 = h[1], b0 = h[2], b1 = h[3];
             String old = o.substring(a0, a1), now = s.substring(b0, b1);
@@ -162,18 +178,6 @@ public final class Words {
         }
         if (pairs.size() > 5) pairs.clear();
         return pairs;
-    }
-
-    /** 言葉を入れて登録する。後の登録が勝つ（前の組の行き先もそろえる）。逆向きを入れたら、前の組を消す */
-    public static void register(Map<String, String> rules, String f, String t) {
-        List<String> made = new ArrayList<>();
-        for (Map.Entry<String, String> e : rules.entrySet())
-            if (e.getValue().equals(f) && !e.getKey().equals(f)) made.add(e.getKey());
-        for (String k : made) {
-            if (k.equals(t)) rules.remove(k);
-            else rules.put(k, t);
-        }
-        if (!made.contains(t)) rules.put(f, t);
     }
 
     /** 二つの登録を合わせる。言葉ごとに、変えた（消した）時刻が新しい方。同じなら a、ある方 */

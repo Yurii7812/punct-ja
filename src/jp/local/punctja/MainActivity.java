@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         toggle(marks, "「?」を全角の「？」にする", "fullQuestion");
 
         LinearLayout use = card(page, "手で使う");
-        use.addView(text("① 文章の範囲を選ぶと、ボタンが4つ出ます。\n　✓ 適用　上の設定で整える\n　¶ 改行　長・中・短 から選ぶ\n　A/あ 翻訳　英語・ロシア語にして置き換える\n　✎ 修正　音声入力の文の1か所を打ち直し、範囲を選んで押すと残りも直り、次の音声入力からも直る\n　　長押し: 今回だけ・登録・一覧\n　ドラッグで動かせます。", 15));
+        use.addView(text("① 文章の範囲を選ぶと、ボタンが4つ出ます。\n　✓ 適用　上の設定で整える\n　¶ 改行　長・中・短 から選ぶ\n　A/あ 翻訳　英語・ロシア語にして置き換える\n　✎ 修正　1か所を打ち直し、範囲を選んで押すと残りも直り、次の音声入力からも直る\n　　長押し: 今回だけ・一覧\n　ドラッグで動かせます。", 15));
         use.addView(caption("端末の中だけで処理し、通信はしません。パスワード欄は対象外です。"));
 
         ScrollView scroll = new ScrollView(this);

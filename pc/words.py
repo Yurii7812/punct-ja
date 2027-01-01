@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """登録した「この並びは、こう書く」と、打ち直しから並びを見つける所。Words.java と同じ動き。
 words.py voice : 標準入力の音声入力の文に、登録を当てて出し、元の文として控える"""
-import json, os, sys, time
+import json, os, re, sys, time
 
 RULES = os.path.expanduser('~/.config/yuriiredraft/words.json')
 AT = os.path.expanduser('~/.config/yuriiredraft/words-at.json')  # 登録を変えた（消した）時刻
@@ -89,14 +89,18 @@ def align(s, o):
         hunks.append(open_)
     return cost, hunks[::-1]
 
+def squeeze(text):
+    """空白を詰める。英数字の間の空白は、単語の区切りなので1つ残す"""
+    return re.sub(r'(?<=[A-Za-z0-9]) (?=[A-Za-z0-9])|( )', lambda m: '' if m[1] else ' ', ' '.join(text.split()))
+
 def learn(selected, originals):
     """打ち直した文と、音声入力で入った文（新しい順）を比べて、[(元の並び, 直した並び)]"""
-    s = ''.join(selected.split())[:1500]
+    s = squeeze(selected)[:1500]
     if len(s) < 2:
         return []
     best = None
     for original in originals:
-        o = ''.join(original.split())[:3000]
+        o = squeeze(original)[:3000]
         cost, hunks = align(s, o)
         if len(s) - cost >= 4 and cost <= max(2, len(s) * 35 // 100) and (best is None or cost < best[0]):
             best = (cost, hunks, o)
@@ -105,6 +109,10 @@ def learn(selected, originals):
     if not best:
         return []
     _, hunks, o = best
+    for i in range(len(hunks) - 1, 0, -1):  # 英単語の中の違いは、分けずに1つにまとめる
+        (a0, a1, b0, b1), (c0, c1, d0, d1) = hunks[i - 1], hunks[i]
+        if all(kind(c) == 'l' for c in o[a1:c0]):
+            hunks[i - 1:i + 1] = [(a0, c1, b0, d1)]
     pairs = []
     for a0, a1, b0, b1 in hunks:
         old, new = o[a0:a1], s[b0:b1]
@@ -145,17 +153,6 @@ def update(rules, pairs):
                 del rules[k]
             else:
                 rules[k] = t
-
-def register(rules, f, t):
-    """言葉を入れて登録する。後の登録が勝つ（前の組の行き先もそろえる）。逆向きを入れたら、前の組を消す"""
-    made = [k for k, v in rules.items() if v == f and k != f]
-    for k in made:
-        if k == t:
-            del rules[k]
-        else:
-            rules[k] = t
-    if t not in made:
-        rules[f] = t
 
 def read(path, empty):
     try:

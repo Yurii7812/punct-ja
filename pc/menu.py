@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """文章を選ぶと右端に出る4つ（適用・前回の長さ・前回の言葉・修正）。クリックか、Ctrl+Alt+. を押してから数字。
-右クリック（キーボードは Shift+番号）で、適用の設定・長さ・言葉を選ぶ。修正は、今回だけ・登録・一覧。"""
+右クリック（キーボードは Shift+番号）で、適用の設定・長さ・言葉を選ぶ。修正は、今回だけ・一覧。"""
 import os, re, signal, socket, subprocess, sys, tempfile, time
 import evdev
 from evdev import ecodes
@@ -42,7 +42,7 @@ SAVED = os.path.expanduser('~/.config/yuriiredraft/length')
 POS = os.path.expanduser('~/.config/yuriiredraft/pos')  # ドラッグで置いた場所
 LANGS = [('A', '英語'), ('Я', 'ロシア語')]
 LENGTHS = [('☰', '長'), ('☷', '中'), ('⁞', '短')]
-FIXES = [('✎', '今回だけ'), ('＋', '登録'), ('☰', '一覧')]  # 「修正」の右クリック
+FIXES = [('✎', '今回だけ'), ('☰', '一覧')]  # 「修正」の右クリック
 
 def length():  # redraft.py の番号。2=長 3=中 4=短
     try:
@@ -216,23 +216,6 @@ def show_list():
         words.save(rules)
         say(f'{len(chosen.split())}件消しました')
 
-def register(text, window, save):
-    short = text.strip() if len(text.strip()) <= 30 and '\n' not in text.strip() else ''
-    source = dialog('--inputbox', '直す前の言葉', short)
-    if not source:
-        return
-    target = dialog('--inputbox', f'「{source}」は、こう書く（同じままなら、直さない登録）', source)
-    if not target:
-        return
-    if save:
-        rules = words.read(words.RULES, {})
-        words.register(rules, source, target)
-        words.save(rules)
-    result, n = words.apply(text, {source: target})
-    if n:
-        paste_or_copy(result, window)
-    say(f'{source} → {target}' + ('を登録しました' if save else f'（{n}か所直しました）'))
-
 def fix(choice, text, window):
     """修正: 打ち直した所と音声入力の文を比べて、残りも直す。そのまま登録（今回だけ の時は覚えない）"""
     if choice == 'fix-list':
@@ -241,8 +224,6 @@ def fix(choice, text, window):
         text = copy()
     if not text.strip():
         return say('文章を選んでから押してください')
-    if choice == 'fix-add':
-        return register(text, window, True)
     save = choice == 'fix'
     rules = words.read(words.RULES, {})
     pairs = words.learn(text, words.read(words.VOICE, []))
@@ -264,7 +245,7 @@ def fix(choice, text, window):
     if n:
         paste_or_copy(result, window)
         return say(f'登録した言葉を{n}か所直しました')
-    register(text, window, save)
+    say('前の形が分かりません')
 
 DIGITS = {ecodes.KEY_1: 1, ecodes.KEY_2: 2, ecodes.KEY_3: 3, ecodes.KEY_4: 4,
           ecodes.KEY_KP1: 1, ecodes.KEY_KP2: 2, ecodes.KEY_KP3: 3, ecodes.KEY_KP4: 4}
@@ -371,7 +352,7 @@ class Menu(QWidget):
         elif self.sub == 'fix':
             if n > len(FIXES):
                 return
-            self.choice = ('fix-once', 'fix-add', 'fix-list')[n - 1]
+            self.choice = ('fix-once', 'fix-list')[n - 1]
         elif n == 1:
             self.choice = setting()
         elif n == 2:

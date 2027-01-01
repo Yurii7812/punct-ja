@@ -70,6 +70,7 @@ public class PunctService extends AccessibilityService {
         }
         if (event.getEventType() != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED || event.isPassword()) return;
         if (selection != null && selection.asking() && getPackageName().contentEquals(String.valueOf(event.getPackageName()))) return;
+        keep(event);
         boolean voice = recording || SystemClock.elapsedRealtime() - lastRecording <= WINDOW_MS;
         if (Engine.mode(this) == Engine.OFF && !voice) { seenNode = null; return; }
         AccessibilityNodeInfo source = event.getSource();
@@ -103,6 +104,17 @@ public class PunctService extends AccessibilityService {
             Engine.HANDLER.removeCallbacks(apply);
             Engine.HANDLER.postDelayed(apply, 500);
         });
+    }
+
+    /** 「修正」で比べる、打ち直す前の中身を控える（整え方がオフでも） */
+    private void keep(AccessibilityEvent event) {
+        AccessibilityNodeInfo source = event.getSource();
+        if (source == null || !source.isEditable() || source.isPassword()) return;
+        source.refresh();
+        String before = event.getBeforeText() == null ? "" : event.getBeforeText().toString();
+        CharSequence hint = source.getHintText();
+        if (hint != null && before.contentEquals(hint)) before = "";
+        Engine.changing(source, before, textOf(source).isEmpty());
     }
 
     /** 録音の後、通知が来ないまま入力欄が増えていたら整える（メインスレッド）。通知が来ていれば seen は新しいので何もしない */

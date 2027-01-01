@@ -24,11 +24,6 @@ for line in open(os.path.join(here, 'words.tsv'), encoding='utf-8'):
                     if int(when): at[f] = int(when)
             return r, at
         got = show(words.merge(*side(a), *side(b))[0].items())
-    elif op == 'register':
-        r = rules(a)
-        for f, t in rules(b).items():
-            words.register(r, f, t)
-        got = show(r.items())
     else:
         r = rules(a)
         words.update(r, list(rules(b).items()))

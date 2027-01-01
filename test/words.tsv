@@ -15,9 +15,6 @@ update	お願いします=お願いします！	お願いします=お願いし�
 update		開業=改行	開業=改行
 learn	次の開業	今日は開業が多い。開業はいらない	
 learn	改行	今日は開業が多い。	
-register	始まり=GO	GO=OK	始まり=OK|GO=OK
-register	開業=改行	改行=開業	
-register		開業医=開業医	開業医=開業医
 merge	甲=乙@0	丙=丁@0	甲=乙|丙=丁
 merge	甲=乙@0	甲=丙@0	甲=乙
 merge	甲=乙@5	甲=丙@9	甲=丙
@@ -26,3 +23,6 @@ merge	甲=@9	甲=乙@5
 merge	甲=@0	甲=乙@0	甲=乙
 merge	甲=@5	甲=乙@9	甲=乙
 merge	甲=乙@0	甲=@9	
+learn	send gairyo now and kaigyo later	send kaigyo now and kaigyo later	kaigyo=gairyo
+learn	I like Claude Code very much	I like Clawed Code very much	Clawed=Claude
+learn	今日は 改行 を直します	今日は開業を直します	開業=改行

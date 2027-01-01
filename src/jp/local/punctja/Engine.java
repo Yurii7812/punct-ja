@@ -132,6 +132,29 @@ final class Engine {
 
     static synchronized java.util.List<String> heard() { return new java.util.ArrayList<>(HEARD); }
 
+    // 打ち直す前の中身。今の入力欄の分だけを、メモリの中に持つ
+    private static final java.util.LinkedList<String> EARLIER = new java.util.LinkedList<>();
+    private static Object field;
+    private static long changed;
+
+    /** 入力欄が変わる時に呼ぶ。手が止まった後の最初の変更なら、変わる前の中身を控える */
+    static synchronized void changing(Object in, String before, boolean emptied) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!in.equals(field) || emptied) { EARLIER.clear(); changed = 0; } // 別の欄・送った後
+        field = in;
+        if (emptied) return;
+        if (now - changed >= 1500 && !before.isEmpty() && !EARLIER.contains(before)) {
+            EARLIER.addLast(before);
+            if (EARLIER.size() > 20) EARLIER.removeFirst();
+        }
+        changed = now;
+    }
+
+    /** その欄の打ち直す前の中身（古い順） */
+    static synchronized java.util.List<String> earlier(Object in) {
+        return in.equals(field) ? new java.util.ArrayList<>(EARLIER) : new java.util.ArrayList<>();
+    }
+
     // 句読点の付け方
     static final String[] COMMAS = {"なし", "少なめ", "ふつう", "多め"};
     private static final float[] COMMA_MIN = {2f, 0.75f, 0.5f, 0.3f};

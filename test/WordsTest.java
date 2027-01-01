@@ -37,10 +37,6 @@ public class WordsTest {
                 List<String> out = new ArrayList<>();
                 if (c[0].equals("learn")) {
                     for (String[] p : Words.learn(c[1], Arrays.asList(c[2]))) out.add(p[0] + "=" + p[1]);
-                } else if (c[0].equals("register")) {
-                    Map<String, String> r = rules(c[1]);
-                    rules(c[2]).forEach((f, t) -> Words.register(r, f, t));
-                    r.forEach((f, t) -> out.add(f + "=" + t));
                 } else {
                     Map<String, String> r = rules(c[1]);
                     List<String[]> pairs = new ArrayList<>();

@@ -31,7 +31,7 @@ final class SelectionButton {
     private final Runnable watch = this::watch;
     private AccessibilityNodeInfo node;
     private LinearLayout bar;
-    private static final String[] LENGTHS = {"長", "中", "短"}, LANGS = {"英語", "ロシア語"}, FIXES = {"今回だけ", "登録", "一覧"};
+    private static final String[] LENGTHS = {"長", "中", "短"}, LANGS = {"英語", "ロシア語"}, FIXES = {"今回だけ", "一覧"};
     private static final int ENGLISH = -1, RUSSIAN = -2; // apply に渡す番号（0 以上は整え方）
     // 直前に書き換えた範囲と元の文。同じ所で別の長さを押したら、元の文からやり直す
     private String lastDone, lastPart;
@@ -109,7 +109,7 @@ final class SelectionButton {
             b.setOnClickListener(v -> {
                 if (labels == LENGTHS) { Engine.remember(service, Engine.LINES + n); apply(Engine.LINES + n); fill(row, drag, main()); }
                 else if (labels == LANGS) { apply(n == 0 ? ENGLISH : RUSSIAN); fill(row, drag, main()); }
-                else if (labels == FIXES) { fill(row, drag, main()); if (n == 0) fix(false); else if (n == 1) register(true); else list(); }
+                else if (labels == FIXES) { fill(row, drag, main()); if (n == 0) fix(false); else list(); }
                 else if (n == 3) fix(true); // 直して、そのまま登録
                 else if (n == 0) apply(Engine.handMode(service));
                 else if (n == 1) apply(Engine.length(service)); // タップは前回と同じ
@@ -248,6 +248,11 @@ final class SelectionButton {
         String all = target.getText().toString(), part = all.substring(range[0], range[1]);
         java.util.Map<String, String> rules = Engine.rules(service);
         java.util.List<String[]> pairs = Words.learn(part, Engine.heard());
+        // 音声入力の文で分からなければ、この欄の打ち直す前の中身と比べる（古いものから）
+        for (String earlier : Engine.earlier(target)) {
+            if (!pairs.isEmpty()) break;
+            pairs = Words.learn(part, java.util.Collections.singletonList(earlier));
+        }
         if (!pairs.isEmpty()) {
             java.util.Map<String, String> now = new java.util.LinkedHashMap<>();
             StringBuilder what = new StringBuilder();
@@ -267,36 +272,7 @@ final class SelectionButton {
         StringBuilder out = new StringBuilder();
         int n = Words.apply(part, rules, out);
         if (n > 0) { replace(target, all, range, part, out.toString()); say("登録した言葉を" + n + "か所直しました"); }
-        else register(save); // 比べる音声入力の文が無い時は、言葉を入れてもらう
-    }
-
-    /** 「この言葉は、こう書く」を入れる画面。同じままにすると、直さない登録になる */
-    private void register(boolean save) {
-        AccessibilityNodeInfo target = node;
-        int[] range = target != null && target.refresh() ? selected(target) : null;
-        if (range == null) { hide(); return; }
-        String all = target.getText().toString(), part = all.substring(range[0], range[1]);
-        String first = part.trim().length() <= 30 && part.indexOf('\n') < 0 ? part.trim() : "";
-        hide();
-        LinearLayout box = box();
-        android.widget.EditText from = field(box, "直す前の言葉", first);
-        android.widget.EditText to = field(box, "こう書く（同じままなら直さない）", first);
-        buttons(box, new String[] {"キャンセル", save ? "登録" : "直す"}, n -> {
-            String f = from.getText().toString(), t = to.getText().toString();
-            if (n == 1 && (f.isEmpty() || t.isEmpty())) { say("言葉を入れてください"); return; }
-            close();
-            if (n == 0) return;
-            if (save) {
-                java.util.Map<String, String> rules = Engine.rules(service);
-                Words.register(rules, f, t);
-                Engine.saveRules(service, rules);
-            }
-            String done = Words.apply(part, java.util.Collections.singletonMap(f, t));
-            // 画面を閉じた直後は、元の入力欄をまだ読めない
-            if (!done.equals(part)) main.postDelayed(() -> replace(target, all, range, part, done), 600);
-            say(f + " → " + t + (save ? "を登録しました" : ""));
-        });
-        open(box);
+        else say("前の形が分かりません");
     }
 
     /** 登録した言葉の一覧。消せる */
