@@ -19,7 +19,9 @@ import java.util.Map;
 public final class Punctuator implements AutoCloseable {
     private static final String[] LABELS = {"", "、", "。", "。", "！"}; // ？は勝手に付けない。疑問と見た所も。
     private static final String MARKS = "。、！？!?…,.，．";
-    private static final float COMMA_MIN = 0.5f;
+    // 設定。「、」はこの確からしさ以上で付ける（2 にすると付けない）
+    static volatile float commaMin = 0.5f;
+    static volatile boolean lastPeriod = true, fullQuestion = true;
     private static final int MAX_CHARS = 400;
 
     private final Map<String, Integer> ids = new HashMap<>(220000);
@@ -111,7 +113,10 @@ public final class Punctuator implements AutoCloseable {
             if (nl >= 0) out.append('\n');
             start = end + 1;
         }
-        return fullWidthQuestion(out.toString());
+        String done = fullQuestion ? fullWidthQuestion(out.toString()) : out.toString();
+        // 文の最後の「。」を付けない設定。元からある「。」は残す
+        if (!lastPeriod && done.endsWith("。") && !text.endsWith("。")) done = done.substring(0, done.length() - 1);
+        return done;
     }
 
     private static final java.util.regex.Pattern HALF_QUESTION = java.util.regex.Pattern.compile(
@@ -275,7 +280,7 @@ public final class Punctuator implements AutoCloseable {
                 for (float v : l) sum += Math.exp(v);
                 int top = 0; // ！は使わない。、は確率が高いときだけ。
                 for (int k = 1; k < 4; k++) {
-                    if (k == 1 && Math.exp(l[1]) / sum < COMMA_MIN) continue;
+                    if (k == 1 && Math.exp(l[1]) / sum < commaMin) continue;
                     if (l[k] > l[top]) top = k;
                 }
                 if (top > 0) if (top > 0) markAt[origEnd.get(tokens.get(i).end - 1)] = LABELS[top];

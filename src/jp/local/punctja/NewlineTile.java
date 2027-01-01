@@ -11,7 +11,7 @@ public class NewlineTile extends TileService {
     @Override
     public void onClick() { // 3つから選ぶ
         android.app.Dialog d = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("整える")
+            .setTitle("yuriiredraft")
             .setSingleChoiceItems(Engine.MODES, Engine.mode(this), (dialog, mode) -> {
                 Engine.setMode(this, mode);
                 show();
@@ -26,7 +26,7 @@ public class NewlineTile extends TileService {
         if (t == null) return;
         int mode = Engine.mode(this);
         t.setState(mode == Engine.OFF ? Tile.STATE_INACTIVE : Tile.STATE_ACTIVE);
-        t.setLabel("整える");
+        t.setLabel("yuriiredraft");
         t.setSubtitle(Engine.MODES[mode]);
         t.updateTile();
     }

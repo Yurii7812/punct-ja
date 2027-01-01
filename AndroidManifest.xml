@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="jp.local.punctja" android:versionCode="40" android:versionName="1.37">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="jp.local.punctja" android:versionCode="57" android:versionName="1.54">
   <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
   <!-- INTERNET 権限は宣言しない -->
-  <application android:label="句読点" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@android:style/Theme.DeviceDefault.DayNight">
+  <application android:label="yuriiredraft" android:allowBackup="false" android:extractNativeLibs="true" android:theme="@android:style/Theme.DeviceDefault.DayNight">
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
-    <activity android:name=".ProcessTextActivity" android:exported="true" android:label="句読点" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+    <activity android:name=".ProcessTextActivity" android:exported="true" android:label="yuriiredraft" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter><action android:name="android.intent.action.PROCESS_TEXT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
     </activity>
-    <service android:name=".PunctService" android:exported="false" android:label="句読点の自動追加" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+    <!-- 登録した言葉を PC と合わせる口。adb（USB）からだけ受ける -->
+    <provider android:name=".SyncProvider" android:authorities="jp.local.punctja.sync" android:exported="true"/>
+    <service android:name=".PunctService" android:exported="false" android:label="yuriiredraft" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/service"/>
     </service>
-    <service android:name=".NewlineTile" android:exported="true" android:label="整える" android:icon="@drawable/newline" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+    <service android:name=".NewlineTile" android:exported="true" android:label="yuriiredraft" android:icon="@drawable/newline" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
     </service>
   </application>

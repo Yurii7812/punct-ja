@@ -22,21 +22,23 @@ public class PunctService extends AccessibilityService {
     private volatile long lastRecording = -WINDOW_MS;
     private AccessibilityNodeInfo node;
     private String before;
+    private boolean spoken; // 今まとめている変更が、音声入力か（HANDLER のスレッドだけ）
     private int retries;
     // 入力欄の直前の中身（メインスレッドだけで扱う。保存も記録もしない）
     private AccessibilityNodeInfo seenNode;
     private String seen;
     private final Runnable apply = this::apply;
+    private SelectionButton selection;
 
     private final AudioManager.AudioRecordingCallback callback = new AudioManager.AudioRecordingCallback() {
         @Override
         public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
             boolean now = !configs.isEmpty();
             if (now || recording) lastRecording = SystemClock.elapsedRealtime();
-            if (now && !recording && Engine.mode(PunctService.this) != Engine.OFF) {
+            if (now && !recording) { // 登録した言葉は、整え方がオフでも直す
                 Log.i(TAG, "recording detected");
                 getMainExecutor().execute(PunctService.this::remember);
-                Engine.HANDLER.post(() -> { try { Engine.get(PunctService.this); } catch (Exception e) { Log.e(TAG, "load", e); } });
+                if (Engine.mode(PunctService.this) != Engine.OFF) Engine.HANDLER.post(() -> { try { Engine.get(PunctService.this); } catch (Exception e) { Log.e(TAG, "load", e); } });
             }
             if (!now && recording) // 通知を出さないアプリがあるので、録音の後は入力欄を読み直す
                 for (long ms : POLL_MS) Engine.HANDLER.postDelayed(() -> getMainExecutor().execute(PunctService.this::poll), ms);
@@ -46,12 +48,14 @@ public class PunctService extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
+        selection = new SelectionButton(this, (field, result) -> { seenNode = field; seen = result; });
         getSystemService(AudioManager.class).registerAudioRecordingCallback(callback, Engine.HANDLER);
     }
 
     @Override
     public void onDestroy() {
         getSystemService(AudioManager.class).unregisterAudioRecordingCallback(callback);
+        if (selection != null) selection.hide();
         super.onDestroy();
     }
 
@@ -60,9 +64,14 @@ public class PunctService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) { // 手で使うので、オフでも出す
+            if (selection != null && !event.isPassword()) selection.selectionChanged(event.getSource());
+            return;
+        }
         if (event.getEventType() != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED || event.isPassword()) return;
-        if (Engine.mode(this) == Engine.OFF) { seenNode = null; return; }
+        if (selection != null && selection.asking() && getPackageName().contentEquals(String.valueOf(event.getPackageName()))) return;
         boolean voice = recording || SystemClock.elapsedRealtime() - lastRecording <= WINDOW_MS;
+        if (Engine.mode(this) == Engine.OFF && !voice) { seenNode = null; return; }
         AccessibilityNodeInfo source = event.getSource();
         if (source == null || !source.isEditable() || source.isPassword()) {
             Log.i(TAG, source == null ? "no source" : "not an editable field");
@@ -89,7 +98,8 @@ public class PunctService extends AccessibilityService {
         Engine.HANDLER.post(() -> {
             if (!bulk && !source.equals(node)) return;
             // 続けて来た変更はまとめ、最初の「変更前」と最後の内容を比べる
-            if (!source.equals(node)) { node = source; before = base; retries = 0; }
+            if (!source.equals(node)) { node = source; before = base; retries = 0; spoken = false; }
+            spoken |= voice;
             Engine.HANDLER.removeCallbacks(apply);
             Engine.HANDLER.postDelayed(apply, 500);
         });
@@ -98,7 +108,7 @@ public class PunctService extends AccessibilityService {
     /** 録音の後、通知が来ないまま入力欄が増えていたら整える（メインスレッド）。通知が来ていれば seen は新しいので何もしない */
     private void poll() {
         AccessibilityNodeInfo focus = findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (recording || Engine.mode(this) == Engine.OFF || focus == null || !focus.isEditable() || focus.isPassword() || !focus.equals(seenNode)) return;
+        if (recording || focus == null || !focus.isEditable() || focus.isPassword() || !focus.equals(seenNode)) return;
         focus.refresh();
         String cur = textOf(focus), prev = seen;
         if (cur.length() - prev.length() < 3) return;
@@ -106,6 +116,7 @@ public class PunctService extends AccessibilityService {
         Log.i(TAG, "no event, found by polling grown=" + (cur.length() - prev.length()));
         Engine.HANDLER.post(() -> {
             if (!focus.equals(node)) { node = focus; before = prev; retries = 0; }
+            spoken = true;
             Engine.HANDLER.removeCallbacks(apply);
             Engine.HANDLER.postDelayed(apply, 500);
         });
@@ -140,17 +151,28 @@ public class PunctService extends AccessibilityService {
         Log.i(TAG, "changed added=" + added.length() + " ja=" + japanese(added));
         // 欄の中身がそれだけの時（あいさつ・単語）は、モデルを使わず「。」も付けない
         String bare = (now.substring(0, head) + now.substring(now.length() - tail)).trim().isEmpty() ? Punctuator.alone(added) : null;
-        if (bare != null ? bare.equals(added) : japanese(added) < MIN_JA && Punctuator.fullWidthQuestion(added).equals(added)) return;
+        boolean voice = spoken;
+        java.util.Map<String, String> rules = voice ? Engine.rules(this) : new java.util.HashMap<>();
+        boolean plain = bare != null ? bare.equals(added) : japanese(added) < MIN_JA && Punctuator.fullWidthQuestion(added).equals(added);
+        if (plain && Words.apply(added, rules).equals(added)) {
+            if (voice && !added.isEmpty()) Engine.heard(added);
+            return;
+        }
         try {
             long start = SystemClock.elapsedRealtime();
-            boolean lines = Engine.mode(this) == Engine.LINES; // 多くのアプリは複数行でも単一行と申告する
-            String done = bare;
+            boolean lines = Engine.mode(this) >= Engine.LINES; // 多くのアプリは複数行でも単一行と申告する
+            String done = Engine.mode(this) == Engine.OFF || plain ? added : bare;
             if (done == null) {
                 done = Engine.get(this).restore(lines ? Punctuator.joinLines(added) : added);
-                if (lines) done = Punctuator.addBlanks(done);
+                if (lines) done = Engine.breakUp(this, done);
             }
+            done = Words.apply(done, rules);
             Log.i(TAG, "multiline=" + target.isMultiLine() + " newlines=" + (done.length() - done.replace("\n", "").length()));
-            if (done.equals(added)) { Log.i(TAG, "nothing to add"); return; }
+            if (done.equals(added)) {
+                Log.i(TAG, "nothing to add");
+                if (voice) { Engine.heard(added); lastRecording = -WINDOW_MS; }
+                return;
+            }
             // 推論中に内容が変わっていたら何もしない
             if (!target.refresh() || target.getText() == null || !now.contentEquals(target.getText())) {
                 Log.i(TAG, "text changed during inference");
@@ -161,6 +183,7 @@ public class PunctService extends AccessibilityService {
                     now.substring(0, head) + done + now.substring(now.length() - tail));
             boolean ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text);
             if (ok) {
+                if (voice) Engine.heard(done);
                 String result = now.substring(0, head) + done + now.substring(now.length() - tail);
                 AccessibilityNodeInfo field = target;
                 getMainExecutor().execute(() -> { seenNode = field; seen = result; }); // 自分の書き換えは整え直さない

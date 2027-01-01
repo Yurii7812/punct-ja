@@ -17,13 +17,7 @@ public class ProcessTextActivity extends Activity {
         boolean readOnly = getIntent().getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false);
         Engine.HANDLER.post(() -> {
             String out = null;
-            try {
-                boolean lines = Engine.mode(this) != Engine.MARKS; // 手で呼んだ時は、オフでも句読点と改行
-                out = Punctuator.alone(in.toString());
-                if (out == null) {
-                    out = Engine.get(getApplicationContext()).restore(lines ? Punctuator.joinLines(in.toString()) : in.toString());
-                    if (lines) out = Punctuator.addBlanks(out);
-                } }
+            try { out = Tidy.byHand(getApplicationContext(), in.toString()); }
             catch (Exception e) { Log.e("PunctJa", "process", e); }
             final String result = out;
             runOnUiThread(() -> {
